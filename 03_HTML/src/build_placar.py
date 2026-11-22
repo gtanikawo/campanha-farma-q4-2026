@@ -98,17 +98,27 @@ if disp:
 
 # conferência com o placar original (outubro): mesmas pessoas, mesmas lojas e executadas e mesmos totais.
 # A ordem e os % mudam de propósito com a nota oficial (26/10); o resto não pode mudar.
+# Só vale enquanto o pacote de outubro for o de 23/10 (hash 054427d9c521, corte 22/10). Com outubro fechado
+# (03/11/2026) os números mudam de propósito; a conferência passa a ser com a Overview do Tracking.
+HASH_OUT_ORIGINAL = '054427d9c521'
 orig = json.loads(re.search(r'const MESES = (\{.*?\});\s*\n\s*const ORDEM_MESES', ORIGINAL.read_text(encoding='utf-8-sig'), re.S).group(1))
 falhas = []
-for k in ['out', 'q4']:
+confere_original = pacotes.get('2026-10', {}).get('hash') == HASH_OUT_ORIGINAL and disp == ['2026-10']
+for k in (['out', 'q4'] if confere_original else []):
     if MESES[k]['tot'] != orig[k]['tot']: falhas.append(f'{k}.tot diferente do placar original')
     for parte in ['prom', 'sup']:
         chave = lambda r: (r['nome'], r['lojas'], r['exec'])
         if sorted(map(chave, MESES[k][parte])) != sorted(map(chave, orig[k][parte])): falhas.append(f'{k}.{parte}: lojas/executadas diferentes do placar original')
         if any(math.floor(r['exec'] / r['lojas'] * 1000 + 0.5) / 10 != r['pct'] for r in MESES[k][parte]): falhas.append(f'{k}.{parte}: % lojas incoerente')
+for k in [k for k in MESES if MESES[k].get('disponivel')]:
+    for parte in ['prom', 'sup']:
+        if any(math.floor(r['exec'] / r['lojas'] * 1000 + 0.5) / 10 != r['pct'] for r in MESES[k][parte]): falhas.append(f'{k}.{parte}: % lojas incoerente')
 if falhas:
     print('PARA: ' + '; '.join(falhas)); sys.exit(1)
-print('conferência: out e q4 com as mesmas pessoas, lojas, executadas e totais do placar original; ordem pela nota oficial')
+if confere_original:
+    print('conferência: out e q4 com as mesmas pessoas, lojas, executadas e totais do placar original; ordem pela nota oficial')
+else:
+    print('conferência com o placar original de 23/10 não se aplica (outubro atualizado); conferir com a Overview do Tracking')
 
 ref = (AQUI / 'template_v1_referencia.html').read_text(encoding='utf-8')
 corpo = (AQUI / 'corpo_ajustado.html').read_text(encoding='utf-8')

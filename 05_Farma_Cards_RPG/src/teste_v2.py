@@ -109,7 +109,9 @@ with sync_playwright() as p:
     ok('Missões: trilha com 5 recompensas', pg.locator('#rewardTrack .reward-step').count() == 5)
     ok('Missões: jornada do líder abre', oficial['q4']['prom'][0]['nome'] in pg.inner_text('#journeyBox'))
     ato1 = pg.evaluate("()=>{const r={...MESES.out.prom[0],kind:'prom'};return missoesDe(r).filter(m=>m.feito).map(m=>m.id)}")
-    ok('Líder conquista as missões do Ato I que bate', set(ato1) == {'a1_passo','a1_firme','a1_disc','a1_over'}, str(ato1))
+    lider_out = oficial['out']['prom'][0]
+    esperado_ato1 = {'a1_passo','a1_firme','a1_disc','a1_over'} | ({'a1_perf'} if lider_out['pct'] >= 99.95 else set())  # out fechado: líder com 100% das lojas ganha a Rota perfeita
+    ok('Líder conquista as missões do Ato I que bate', set(ato1) == esperado_ato1, str(ato1))
     pg.screenshot(path=str(PRINTS / '13_missoes.png'), full_page=True)
     # simulação de nov/dez só na memória (não vai para o arquivo)
     sim = pg.evaluate('''()=>{const base=MESES.out;const mk=(f,lab)=>{const c=clone(base);c.label=lab;c.prom.forEach((r,i)=>{r.pct=Math.min(100,+(r.pct*f).toFixed(1))});return c};
@@ -162,7 +164,7 @@ with sync_playwright() as p:
     ok('Missões de novembro e dezembro: Bloqueada', jt.count('Bloqueada') == 10)
     pg.screenshot(path=str(PRINTS / '17_jornada.png'), full_page=True)
     pg.click('.sidebar .nav-btn[data-page="chronicle"]'); pg.wait_for_timeout(300)
-    ok('Crônica: outubro parcial, nov/dez aguardando', 'Parcial até 22/10' in pg.inner_text('#monthTrack') and pg.inner_text('#monthTrack').count('Aguardando apuração') == 2)
+    ok('Crônica: outubro parcial, nov/dez aguardando', f"Parcial até {oficial['out']['corte'][8:10]}/{oficial['out']['corte'][5:7]}" in pg.inner_text('#monthTrack') and pg.inner_text('#monthTrack').count('Aguardando apuração') == 2)
 
     # importação com prévia (base real)
     tmp = Path(tempfile.mkdtemp())
@@ -260,10 +262,15 @@ with sync_playwright() as p:
         esperado = sum(1 for k, v in tcasa.items() if faixa[0] <= v['meses'] < faixa[1])
         ok(f'Filtro tempo de casa: {nome}', pg.locator('#collectionCards .player-card').count() == esperado, str(esperado))
     pg.select_option('#casaFilter', 'pend'); pg.wait_for_timeout(150)
-    ok('Sem tempo de casa no banco: pendente (Willian Molulo)', pg.locator('#collectionCards .player-card').count() == 1 and 'Molulo' in pg.inner_text('#collectionCards'))
-    pg.locator('#collectionCards .player-card').first.click(); pg.wait_for_timeout(300)
-    ok('Ficha sem tempo de casa mostra PENDENTE', 'Tempo de casa pendente' in pg.inner_text('#modalBody') and 'PENDENTE' in pg.inner_text('#modalBody'))
-    pg.keyboard.press('Escape'); pg.select_option('#casaFilter', 'all'); pg.wait_for_timeout(150)
+    sem_casa = json.loads((AQUI / 'dados' / 'tempo_casa.json').read_text(encoding='utf-8')).get('sem_dado', [])
+    if sem_casa:  # em 24/10 era o Willian Molulo; em 03/11 (out fechado) todos têm tempo de casa no banco
+        ok(f'Sem tempo de casa no banco: pendente ({len(sem_casa)})', pg.locator('#collectionCards .player-card').count() == len(sem_casa))
+        pg.locator('#collectionCards .player-card').first.click(); pg.wait_for_timeout(300)
+        ok('Ficha sem tempo de casa mostra PENDENTE', 'Tempo de casa pendente' in pg.inner_text('#modalBody') and 'PENDENTE' in pg.inner_text('#modalBody'))
+        pg.keyboard.press('Escape')
+    else:
+        ok('Sem tempo de casa no banco: ninguém pendente, filtro vazio', pg.locator('#collectionCards .player-card').count() == 0)
+    pg.select_option('#casaFilter', 'all'); pg.wait_for_timeout(150)
     pos_casa = pg.evaluate("()=>MESES.q4.prom.map(r=>r.pos+':'+power({...r,kind:'prom'})).join()")
     pg.select_option('#sortCards', 'casa'); pg.wait_for_timeout(200)
     ok('Ordenar por tempo de casa não muda posição nem PWR', pg.evaluate("()=>MESES.q4.prom.map(r=>r.pos+':'+power({...r,kind:'prom'})).join()") == pos_casa)

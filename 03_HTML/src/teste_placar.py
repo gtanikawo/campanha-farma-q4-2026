@@ -49,35 +49,41 @@ with sync_playwright() as p:
         pc = ['pos', 'nome', 'sup', 'supFull', 'uf', 'lojas', 'exec', 'pct', 'pctv']; sc = ['pos', 'nome', 'prom', 'lojas', 'exec', 'pct', 'pctv']
         ok(f'JS = retrato do build ({k}): promotores, supervisores e totais', cp(V[k]['prom'], pc) == cp(snap[k]['prom'], pc) and cp(V[k]['sup'], sc) == cp(snap[k]['sup'], sc) and V[k]['tot'] == snap[k]['tot'])
     t = V['q4']['tot']
-    ok('Totais: 89 promotores, 5 supervisores, 7.072 lojas, 4.815 executadas, 68,1%', len(V['q4']['prom']) == 89 and len(V['q4']['sup']) == 5 and t == {'lojas': 7072, 'exec': 4815} and round(t['exec'] / t['lojas'] * 100, 1) == 68.1)
+    # valores de outubro até 30/10 — Tracking v1 de 22/11/2026 (+21 pesquisas, +15 lojas executadas vs 03/11)
+    ok('Totais: 87 promotores, 5 supervisores, 6.957 lojas, 6.409 executadas, 92,1%', len(V['q4']['prom']) == 87 and len(V['q4']['sup']) == 5 and t == {'lojas': 6957, 'exec': 6409} and round(t['exec'] / t['lojas'] * 100, 1) == 92.1, str(t))
     ok('Soma dos promotores = total geral', sum(r['lojas'] for r in V['q4']['prom']) == t['lojas'] and sum(r['exec'] for r in V['q4']['prom']) == t['exec'])
     ok('Soma dos supervisores = total geral', sum(r['lojas'] for r in V['q4']['sup']) == t['lojas'] and sum(r['exec'] for r in V['q4']['sup']) == t['exec'])
     ok('% = exec ÷ lojas em todas as linhas', all(abs(r['pct'] - round(r['exec'] / r['lojas'] * 100, 1)) < 1e-9 for r in V['q4']['prom'] + V['q4']['sup']))
     ok('Ordem oficial: nota → % lojas → % frequência → % NewsPage', all((a['nota'], a['px'], a['pfx'], a['pnp']) >= (b_['nota'], b_['px'], b_['pfx'], b_['pnp']) for g in ['prom', 'sup'] for a, b_ in zip(V['q4'][g], V['q4'][g][1:])))
     ok('Nota = 50% lojas + 50% frequência em todas as linhas', all(abs(r['nota'] - (r['px'] + r['pfx']) / 2) < 1e-12 for r in V['q4']['prom'] + V['q4']['sup']))
-    ok('Frequência = Σ pesquisas ÷ Σ planejado (regra do Tracking): geral 55,0%', round(sum(r['cump'] for r in V['q4']['prom']) / sum(r['den'] for r in V['q4']['prom']) * 100, 1) == 55.0)
-    an = next(x for x in V['q4']['prom'] if x['nome'].startswith('Anderson'))
-    ok('Anderson: 59 pesquisas de 104 planejadas = 56,7% de frequência', (an['cump'], an['den'], an['pctf']) == (59, 104, 56.7), str((an['cump'], an['den'], an['pctf'])))
+    ok('Frequência = Σ pesquisas ÷ Σ planejado (regra do Tracking): geral 78,0%', round(sum(r['cump'] for r in V['q4']['prom']) / sum(r['den'] for r in V['q4']['prom']) * 100, 1) == 78.0, str(round(sum(r['cump'] for r in V['q4']['prom']) / sum(r['den'] for r in V['q4']['prom']) * 100, 2)))
+    an = next(x for x in V['q4']['prom'] if x['nome'].startswith('Anderson Veiga'))  # há 3 Anderson em out fechado
+    ok('Anderson Veiga: 76 pesquisas de 104 planejadas = 73,1% de frequência', (an['cump'], an['den'], an['pctf']) == (76, 104, 73.1), str((an['cump'], an['den'], an['pctf'])))
     ok('Ninguém com 100% de frequência sem ter feito todas as pesquisas', all(r['pctf'] < 100 or r['cump'] >= r['den'] for r in V['q4']['prom']))
-    ok('Status: Q4 2026 — ACUMULADO PARCIAL ATÉ 22/10/2026', pg.inner_text('#statusQ4') == 'Q4 2026 — ACUMULADO PARCIAL ATÉ 22/10/2026')
+    ok('Status: Q4 2026 — ACUMULADO PARCIAL ATÉ 30/10/2026', pg.inner_text('#statusQ4') == 'Q4 2026 — ACUMULADO PARCIAL ATÉ 30/10/2026')
     ok('Novembro e dezembro aguardando apuração (desabilitados)', pg.locator('#mesPills .pill[disabled]').count() == 2 and 'aguardando apuração' in pg.inner_text('#mesPills'))
     ok('Aviso de trimestre em andamento visível', pg.is_visible('#avisoDados'))
     ok('Elegibilidade: todos pendentes, com justificativa', all(r['eleg']['st'] == 'pendente' and 'aguardando novembro e dezembro' in r['eleg']['just'] for r in V['q4']['prom'] + V['q4']['sup']))
-    ok('Base: data de atualização visível', '22/10/2026' in pg.inner_text('#baseInfo') and '2026-10-23' in pg.inner_text('#baseInfo'))
+    ok('Base: data de atualização visível', '30/10/2026' in pg.inner_text('#baseInfo') and '2026-11-22' in pg.inner_text('#baseInfo'), pg.inner_text('#baseInfo'))
     pg.click('#mesPills .pill[data-mes="out"]'); pg.wait_for_timeout(200)
-    ok('Período Outubro: status e pódio do mês', pg.inner_text('#statusQ4') == 'OUTUBRO 2026 — PARCIAL ATÉ 22/10/2026' and 'pódio de outubro' in pg.inner_text('#panel-prom').lower())
+    ok('Período Outubro: status e pódio do mês', pg.inner_text('#statusQ4') == 'OUTUBRO 2026 — PARCIAL ATÉ 30/10/2026' and 'pódio de outubro' in pg.inner_text('#panel-prom').lower())
     pg.click('#mesPills .pill[data-mes="q4"]'); pg.wait_for_timeout(200)
-    pg.fill('#busca-prom', 'edna'); pg.wait_for_timeout(150)
-    me = pg.inner_text('#me')
-    ok('Busca + simulação com aviso', pg.locator('#tbody-prom tr').count() == 1 and 'Simulação com a classificação atual' in me and 'Elegibilidade Q4: Pendente' in me)
-    r = next(x for x in V['q4']['prom'] if x['nome'].startswith('Edna')); c = V['q4']['prom'][2]
     def n_nota(r, c):  # mesma conta da tela: cada loja pendente executada soma 1 loja e 1 visita (as já vencidas primeiro)
         ex, f, den = r['exec'], r['cump'], r['den']
         for n, v in enumerate(sorted(r['pend'], reverse=True), 1):
             ex += 1; f += 1; den += (1 if v == 0 else 0)
             if (ex / r['lojas'] + f / den) / 2 > c['nota']: return n
+    unico = lambda x: len([y for y in V['q4']['prom'] if y['nome'].split()[0] == x['nome'].split()[0]]) == 1
+    cands = [x for x in V['q4']['prom'][3:] if x['pend'] and unico(x)]
+    # de preferência alguém que passa o 3º executando lojas pendentes; se ninguém passa (ex.: out fechado), testa a mensagem de 'não passaria'
+    alvo = next((x for x in cands if n_nota(x, V['q4']['prom'][2])), cands[0])
+    pg.fill('#busca-prom', alvo['nome'].split()[0].lower()); pg.wait_for_timeout(150)
+    me = pg.inner_text('#me')
+    ok('Busca + simulação com aviso', pg.locator('#tbody-prom tr').count() == 1 and 'Simulação com a classificação atual' in me and 'Elegibilidade Q4: Pendente' in me)
+    r = alvo; c = V['q4']['prom'][2]
     n = n_nota(r, c)
-    ok('Simulação pela nota: nº de lojas = menor que passa a nota do 3º', n and f'mais {n} loja' in me and 'nota' in me, f'{n} lojas')
+    if n: ok('Simulação pela nota: nº de lojas = menor que passa a nota do 3º', f'mais {n} loja' in me and 'nota' in me, f"{alvo['nome']}: {n} lojas")
+    else: ok('Simulação pela nota: ninguém passa o 3º só com as lojas pendentes → mensagem de não passaria', 'não passaria o 3º lugar' in me, alvo['nome'])
     pg.fill('#busca-prom', ''); pg.select_option('#uf-prom', 'RS'); pg.wait_for_timeout(150)
     ok('Filtro UF', pg.locator('#tbody-prom tr').count() == sum(1 for x in V['q4']['prom'] if x['uf'] == 'RS'))
     pg.select_option('#uf-prom', ''); pg.click('#panel-prom th[data-key="pct"]'); pg.wait_for_timeout(150)
