@@ -28,7 +28,7 @@ with sync_playwright() as p:
     # dados = placar oficial
     m = pg.evaluate('MESES')
     ok('Dados iguais ao placar oficial (out e q4)', m['out'] == oficial['out'] and m['q4'] == oficial['q4'], f"{len(m['q4']['prom'])} promotores, {len(m['q4']['sup'])} supervisores")
-    ok('Nov e dez indisponíveis', not m['nov'].get('disponivel') and not m['dez'].get('disponivel'))
+    ok('Nov disponível (até 27/11) e dez indisponível', m['nov'].get('disponivel') and not m['dez'].get('disponivel'))
     ok('Santuário: líder = 1º do placar', oficial['q4']['prom'][0]['nome'] in pg.inner_text('#leaderFeature'))
     ok('Santuário: total executado', f"{oficial['q4']['tot']['exec']:,}".replace(',', '.') in pg.inner_text('#homeStats'))
     ok('Sem "NP SCORE" na tela', 'NP SCORE' not in pg.inner_text('body'))
@@ -105,10 +105,10 @@ with sync_playwright() as p:
 
     # missões, crônica, forja
     pg.click('.sidebar .nav-btn[data-page="quests"]'); pg.wait_for_timeout(300)
-    ok('Missões: 15 missões, 10 seladas (atos II e III)', pg.locator('#actsBox .quest').count() == 15 and pg.locator('#actsBox .quest.locked').count() == 10)
+    ok('Missões: 15 missões, 5 seladas (ato III)', pg.locator('#actsBox .quest').count() == 15 and pg.locator('#actsBox .quest.locked').count() == 5)
     ok('Missões: trilha com 5 recompensas', pg.locator('#rewardTrack .reward-step').count() == 5)
     ok('Missões: jornada do líder abre', oficial['q4']['prom'][0]['nome'] in pg.inner_text('#journeyBox'))
-    ato1 = pg.evaluate("()=>{const r={...MESES.out.prom[0],kind:'prom'};return missoesDe(r).filter(m=>m.feito).map(m=>m.id)}")
+    ato1 = pg.evaluate("()=>{const r={...MESES.out.prom[0],kind:'prom'};return missoesDe(r).filter(m=>m.feito&&m.id.startsWith('a1_')).map(m=>m.id)}")
     lider_out = oficial['out']['prom'][0]
     esperado_ato1 = {'a1_passo','a1_firme','a1_disc','a1_over'} | ({'a1_perf'} if lider_out['pct'] >= 99.95 else set())  # out fechado: líder com 100% das lojas ganha a Rota perfeita
     ok('Líder conquista as missões do Ato I que bate', set(ato1) == esperado_ato1, str(ato1))
@@ -123,7 +123,7 @@ with sync_playwright() as p:
     ok('Simulação: recompensa sobe até Lenda', sim['trilha'] == 'Lenda')
     pg.reload(); pg.wait_for_timeout(500)
     pg.click('.sidebar .nav-btn[data-page="chronicle"]'); pg.wait_for_timeout(300)
-    ok('Crônica: nov e dez selados', pg.locator('.month-node.future[disabled]').count() == 2)
+    ok('Crônica: só dez selado', pg.locator('.month-node.future[disabled]').count() == 1)
     pg.click('.sidebar .nav-btn[data-page="forge"]'); pg.wait_for_timeout(300)
     ok('Forja só leitura (sem campos)', pg.locator('#page-forge input').count() == 0 and pg.locator('#page-forge .setting-row').count() >= 10)
     ok('Forja: 6 blocos de regras (raridade, classes, missões, trilha, fórmulas, patente)', pg.locator('#forgeRules .forge-block').count() == 6)
@@ -161,10 +161,10 @@ with sync_playwright() as p:
     pg.click('.sidebar .nav-btn[data-page="quests"]'); pg.wait_for_timeout(300)
     jt = pg.inner_text('#journeyBox')
     ok('Missões: "Atingida até agora" (outubro parcial) e progresso com evidência', 'Atingida até agora' in jt and 'Progresso' in jt and ('Outubro: ' + f"{oficial['out']['prom'][0]['pct']:.1f}".replace('.', ',') + '%') in jt)
-    ok('Missões de novembro e dezembro: Bloqueada', jt.count('Bloqueada') == 10)
+    ok('Missões de dezembro: Bloqueada', jt.count('Bloqueada') == 5)
     pg.screenshot(path=str(PRINTS / '17_jornada.png'), full_page=True)
     pg.click('.sidebar .nav-btn[data-page="chronicle"]'); pg.wait_for_timeout(300)
-    ok('Crônica: outubro parcial, nov/dez aguardando', f"Parcial até {oficial['out']['corte'][8:10]}/{oficial['out']['corte'][5:7]}" in pg.inner_text('#monthTrack') and pg.inner_text('#monthTrack').count('Aguardando apuração') == 2)
+    ok('Crônica: outubro e novembro parciais, dez aguardando', f"Parcial até {oficial['out']['corte'][8:10]}/{oficial['out']['corte'][5:7]}" in pg.inner_text('#monthTrack') and f"Parcial até {oficial['nov']['corte'][8:10]}/{oficial['nov']['corte'][5:7]}" in pg.inner_text('#monthTrack') and pg.inner_text('#monthTrack').count('Aguardando apuração') == 1)
 
     # importação com prévia (base real)
     tmp = Path(tempfile.mkdtemp())
